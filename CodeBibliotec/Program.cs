@@ -1,0 +1,79 @@
+using CodeBibliotec.Context;
+using CodeBibliotec.Interfaces;
+using CodeBibliotec.Repositories;
+using CodeBibliotec.Services;
+using CodeBibliotec.Services.CodeBibliotec.Services;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.OpenApi;
+
+var builder = WebApplication.CreateBuilder(args);
+
+
+//Registra dependências como Scoped: a cada requisição, usa CategoriaService para ICategoriaService e CategoriaRepository para ICategoriaRepository.
+builder.Services.AddScoped<ICategoriaService, CategoriaService>();
+builder.Services.AddScoped<ICategoriaRepository, CategoriaRepository>();
+
+
+
+
+
+// Pegando a connection String 
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+
+// Registrando o DbContext
+builder.Services.AddDbContext<BibliotecContext>(options => options.UseSqlServer(connectionString));
+
+// Registra dependências (injeção de dependencias)
+// Onde AddScoped define que uma nova instancia do serviço será criada para cada requisição HTTP,
+// Também é afetada a associação entre as interfaces e suas respectivas implementações
+builder.Services.AddScoped<ILivroRepository, LivroRepository>();
+builder.Services.AddScoped<ILivroService, LivroService>();
+
+
+// Add services to the container.
+// Add Serialização para evitar erro de ciclo
+builder.Services.AddControllers()
+   .AddJsonOptions(options => {
+       options.JsonSerializerOptions.ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles;
+   });
+
+builder.Services.AddControllers();
+// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
+builder.Services.AddOpenApi();
+
+// Add JWT authentication to Swagger
+builder.Services.AddSwaggerGen(options =>
+{
+    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        Description = "Input your Bearer token in this format - Bearer {your token here} to access this API"
+    });
+
+    options.AddSecurityRequirement(document => new OpenApiSecurityRequirement
+    {
+        [new OpenApiSecuritySchemeReference("bearer", document)] = []
+    });
+
+
+});
+
+var app = builder.Build();
+
+
+// Configure the HTTP request pipeline.
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+
+app.UseHttpsRedirection();
+
+app.UseAuthorization();
+
+app.MapControllers();
+
+app.Run();
